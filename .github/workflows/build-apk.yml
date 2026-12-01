@@ -4,7 +4,9 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
 
 jobs:
   build:
@@ -23,11 +25,29 @@ jobs:
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compilar APK
-        run: gradle --no-daemon -p BLE_A07_Diagnostic assembleDebug
+      - name: Localizar projeto Android
+        id: project
+        run: |
+          FILE=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
 
-      - name: Disponibilizar APK
+          if [ -z "$FILE" ]; then
+            echo "ERRO: Nenhum settings.gradle foi encontrado."
+            echo "Arquivos presentes no repositório:"
+            find . -maxdepth 4 -type f | head -n 100
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$FILE")
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Projeto encontrado: $PROJECT_DIR"
+
+      - name: Compilar APK
+        run: |
+          gradle --no-daemon -p "${{ steps.project.outputs.dir }}" assembleDebug
+
+      - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
           name: BLE-A07-Diagnostic-debug
-          path: BLE_A07_Diagnostic/app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
+          if-no-files-found: error
