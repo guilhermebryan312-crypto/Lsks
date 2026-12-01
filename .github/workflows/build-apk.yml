@@ -8,46 +8,37 @@ on:
       - main
       - master
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar arquivos
+      - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Configurar Java
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Gradle
+      - name: Configurar Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
 
-      - name: Localizar projeto Android
-        id: project
-        run: |
-          FILE=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
-
-          if [ -z "$FILE" ]; then
-            echo "ERRO: Nenhum settings.gradle foi encontrado."
-            echo "Arquivos presentes no repositório:"
-            find . -maxdepth 4 -type f | head -n 100
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$FILE")
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Projeto encontrado: $PROJECT_DIR"
+      - name: Conferir versão
+        run: gradle --version
 
       - name: Compilar APK
-        run: |
-          gradle --no-daemon -p "${{ steps.project.outputs.dir }}" assembleDebug
+        run: gradle --no-daemon assembleDebug
 
       - name: Enviar APK
         uses: actions/upload-artifact@v4
         with:
           name: BLE-A07-Diagnostic-debug
-          path: "**/app/build/outputs/apk/debug/app-debug.apk"
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
